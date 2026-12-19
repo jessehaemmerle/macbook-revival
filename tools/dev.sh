@@ -15,6 +15,7 @@ if ! docker image inspect "$IMAGE" >/dev/null 2>&1 || [[ ${REVIVAL_REBUILD:-0} =
   rm -rf "$ctx"
 fi
 tty=(); [[ -t 0 ]] && tty=(-it)
+mkdir -p "$ROOT/out/pacman-cache"   # keeps downloaded packages between runs
 exec docker run --rm "${tty[@]}" --network host --privileged \
   -e https_proxy="${HTTPS_PROXY:-}" -e http_proxy="${HTTPS_PROXY:-}" -e HTTPS_PROXY="${HTTPS_PROXY:-}" \
-  -v "$ROOT:/src" -w /src "$IMAGE" "$@"
+  -v "$ROOT/out/pacman-cache:/var/cache/pacman/pkg" -v "$ROOT:/src" -w /src "$IMAGE" "$@"
