@@ -24,7 +24,7 @@ FloatingWindow {
     Process {
         id: info
         running: win.visible && Ui.settingsPage === "about"
-        command: ["sh", "-c", ". /etc/os-release 2>/dev/null; echo \"${PRETTY_NAME:-Revival OS}\"; cat /sys/class/dmi/id/product_name 2>/dev/null || echo unbekannt; grep -m1 'model name' /proc/cpuinfo | cut -d: -f2; awk '/MemTotal/{printf \"%.0f GB\\n\", $2/1048576}' /proc/meminfo; uname -r; df -h / | awk 'NR==2{print $4\" frei von \"$2}'"]
+        command: ["sh", "-c", ". /etc/os-release 2>/dev/null; echo \"Revival OS $(cat /usr/share/revival/version 2>/dev/null) (Basis: ${PRETTY_NAME:-Arch Linux})\"; cat /sys/class/dmi/id/product_name 2>/dev/null || echo unbekannt; grep -m1 'model name' /proc/cpuinfo | cut -d: -f2; awk '/MemTotal/{printf \"%.0f GB\\n\", $2/1048576}' /proc/meminfo; uname -r; df -h / | awk 'NR==2{print $4\" frei von \"$2}'"]
         stdout: StdioCollector { onStreamFinished: aboutText.lines = text.trim().split("\n") }
     }
 

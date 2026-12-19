@@ -1,0 +1,4 @@
+// Live ISO only: the live user may do admin actions without a password.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "revival-live") return polkit.Result.YES;
+});

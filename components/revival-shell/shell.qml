@@ -30,6 +30,14 @@ ShellRoot {
     Osd {}
     Lock {}
     SettingsWindow {}
+    Idle {}
+
+    // GTK/libadwaita apps and Firefox follow the dark mode through the portal color scheme.
+    Connections {
+        target: Settings
+        function onDarkModeChanged() { Session.applyColorScheme(Settings.darkMode) }
+    }
+    Component.onCompleted: Session.applyColorScheme(Settings.darkMode)
     LazyLoader { active: Quickshell.env("REVIVAL_NO_POLKIT") !== "1"; PolkitDialog {} }
 
     // `qs -c revival ipc call <target> <function>`; bound to keys in hyprland.conf

@@ -6,7 +6,8 @@ test-py:
 	cd components/revival-files && python -m pytest -q
 	cd components/revival-installer && python -m pytest -q
 lint:
-	shellcheck tools/*.sh components/revival-installer/revival-install components/revival-installer/lib/*.sh
+	tools/check-config.sh
+	shellcheck components/revival-installer/revival-install
 shots:
 	tools/shots.sh
 packages:
