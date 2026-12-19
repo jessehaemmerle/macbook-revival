@@ -81,7 +81,7 @@ type_de() {
             ' ') k="spc" ;; '/') k="shift-7" ;; ';') k="shift-comma" ;; '-') k="slash" ;; '.') k="dot" ;;
             y) k=z ;; z) k=y ;; [a-x0-9]) k=$c ;; *) echo "cannot type '$c'" >&2; return 1 ;;
         esac
-        mon_cmd "sendkey $k"
+        mon_cmd "sendkey $k 20"   # short hold: the slow emulated guest would otherwise auto-repeat
     done
     mon_cmd "sendkey ret"
 }

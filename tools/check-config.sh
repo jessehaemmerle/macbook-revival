@@ -16,4 +16,5 @@ for f in ["components/revival-desktop/firefox/policies.json", "components/reviva
 for f in ["components/revival-desktop/libreoffice/revival.xcd", "components/revival-desktop/fontconfig/50-revival.conf"]:
     m.parse(f); print(f, "ok")
 PY
+foot --check-config -c components/revival-desktop/skel/.config/foot/foot.ini && echo "foot.ini ok"
 shellcheck components/revival-desktop/bin/* tools/*.sh && echo "shellcheck ok"
