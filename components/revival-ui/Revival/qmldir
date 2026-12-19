@@ -1,0 +1,13 @@
+module Revival
+singleton Theme 1.0 Theme.qml
+singleton Icons 1.0 Icons.qml
+Glyph 1.0 Glyph.qml
+Label 1.0 Label.qml
+Button 1.0 Button.qml
+IconButton 1.0 IconButton.qml
+Toggle 1.0 Toggle.qml
+Slider 1.0 Slider.qml
+Tile 1.0 Tile.qml
+Card 1.0 Card.qml
+TextField 1.0 TextField.qml
+Separator 1.0 Separator.qml

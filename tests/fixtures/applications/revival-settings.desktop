@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Einstellungen
+GenericName=Systemeinstellungen
+Comment=Darstellung, Hintergrundbild, Uhrzeit und Systeminfos
+Icon=preferences-system
+Exec=qs -c revival ipc call settings open appearance
+StartupWMClass=org.quickshell
+Keywords=settings;einstellungen;hintergrund;wallpaper;dunkelmodus;über;system;
+Categories=Settings;

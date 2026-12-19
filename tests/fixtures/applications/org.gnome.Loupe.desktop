@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Bildbetrachter
+GenericName=Bilder ansehen
+Icon=org.gnome.Loupe
+Exec=true

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+GenericName=Kommandozeile
+Icon=utilities-terminal
+Exec=true

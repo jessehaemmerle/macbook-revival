@@ -14,7 +14,7 @@ RUN echo 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' > /etc/pacman
       pyside6 python-gobject \
       sway grim foot wl-clipboard hyprland sddm \
       inter-font ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji papirus-icon-theme \
-      python-pillow ttf-dejavu \
+      python-pillow ttf-dejavu ttf-nerd-fonts-symbols greetd \
       qemu-system-x86 edk2-ovmf \
  && useradd -m builder && echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder \
  && rm -rf /tmp/ctx /var/cache/pacman/pkg/*
