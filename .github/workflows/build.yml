@@ -55,6 +55,7 @@ jobs:
             bash -c 'tools/build-packages.sh && tools/build-iso.sh'
       - name: Split ISO for release assets (GitHub limit 2 GiB per file)
         run: |
+          sudo chown -R "$(id -u):$(id -g)" out      # the build container wrote it as root
           cd out
           iso=$(ls revival-os-*.iso)
           sha256sum "$iso" > "$iso.sha256"
@@ -73,7 +74,8 @@ jobs:
           path: out/repo/*
       - name: Boot test in QEMU (screenshot of the live desktop)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf python3-pil >/dev/null
+          sudo chmod 666 /dev/kvm || true
           tools/boot-test.sh out/revival-os-*.iso shots/boot
       - uses: actions/upload-artifact@v4
         if: always()
