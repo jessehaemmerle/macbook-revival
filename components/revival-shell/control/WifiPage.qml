@@ -32,7 +32,7 @@ ColumnLayout {
             id: row
             required property var modelData
             Layout.fillWidth: true
-            implicitHeight: page.pending === modelData ? 82 : 38
+            implicitHeight: 38
             radius: Theme.radius
             color: rm.containsMouse ? Theme.hover : "transparent"
             readonly property bool secured: modelData.security !== WifiSecurityType.Open && modelData.security !== WifiSecurityType.Owe
@@ -61,14 +61,30 @@ ColumnLayout {
                 Glyph { visible: row.secured; icon: Icons.lock; font.pixelSize: 13; color: Theme.subtext }
                 Glyph { visible: modelData.connected; icon: Icons.check; font.pixelSize: 15; color: Theme.accent }
             }
+        }
+    }
+
+    // Password entry lives outside the Repeater: scan updates rebuild the list delegates,
+    // which must not wipe a half-typed password.
+    Card {
+        visible: page.pending !== null
+        Layout.fillWidth: true
+        implicitHeight: pwCol.implicitHeight + 20
+        onVisibleChanged: if (visible) { pw.text = ""; pw.input.forceActiveFocus() }
+        ColumnLayout {
+            id: pwCol
+            anchors.fill: parent; anchors.margins: 10
+            Label { text: page.pending ? "Passwort für „" + page.pending.name + "“" : ""; font.weight: Font.DemiBold }
             RowLayout {
-                visible: page.pending === modelData
-                x: 8; y: 40; width: parent.width - 16
+                Layout.fillWidth: true
                 TextField { id: pw; Layout.fillWidth: true; password: true; placeholder: "Passwort"
-                    onVisibleChanged: if (visible) input.forceActiveFocus()
-                    onAccepted: { modelData.connectWithPsk(text); page.pending = null } }
-                Button { text: "Verbinden"; primary: true; onClicked: { modelData.connectWithPsk(pw.text); page.pending = null } }
+                    onAccepted: page.submit(text) }
+                Button { text: "Verbinden"; primary: true; onClicked: page.submit(pw.text) }
             }
         }
+    }
+    function submit(psk) {
+        if (page.pending) page.pending.connectWithPsk(psk);
+        page.pending = null;
     }
 }

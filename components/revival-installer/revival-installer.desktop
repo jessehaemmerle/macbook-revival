@@ -4,7 +4,7 @@ Name=Revival installieren
 GenericName=Installationsprogramm
 Comment=Revival OS neben macOS auf dieses MacBook installieren
 Icon=system-software-install
-Exec=foot --title "Revival installieren" --window-size-chars=100x34 sudo /usr/bin/revival-install
+Exec=foot --hold --title "Revival installieren" --window-size-chars=100x34 sudo /usr/bin/revival-install
 Terminal=false
 Categories=System;
 Keywords=install;installieren;setup;

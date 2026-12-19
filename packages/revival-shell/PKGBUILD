@@ -1,6 +1,6 @@
 # Revival desktop shell (menu bar, dock, launcher, control center, …) and login screen.
 pkgname=revival-shell
-pkgver=2026.12
+pkgver=${REVIVAL_PKGVER:-2026.12.0}   # set by tools/build-packages.sh (date + build number)
 pkgrel=1
 pkgdesc="Revival OS desktop shell and greeter (Quickshell)"
 arch=('any')

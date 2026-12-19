@@ -73,7 +73,8 @@ Scope {
                             spacing: 2
                             Label { width: parent.width; text: card.modelData.appName; secondary: true; font.pixelSize: Theme.fontSmall }
                             Label { width: parent.width; text: card.modelData.summary; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; maximumLineCount: 2 }
-                            Label { width: parent.width; text: card.modelData.body; secondary: true; wrapMode: Text.WordWrap; maximumLineCount: 4
+                            // Strip <img> so a notification cannot make the shell fetch remote URLs.
+                            Label { width: parent.width; text: card.modelData.body.replace(/<img[^>]*>/gi, ""); secondary: true; wrapMode: Text.WordWrap; maximumLineCount: 4
                                 textFormat: Text.StyledText; visible: text !== "" }
                             Row {
                                 spacing: 6; topPadding: 4

@@ -3,14 +3,21 @@
 # own repository so the desktop never runs against a mismatched Qt.
 pkgname=quickshell
 pkgver=0.3.2
-pkgrel=1.1
+pkgrel=${REVIVAL_QS_PKGREL:-1.1}   # raised on every Revival rebuild so pacman picks it up
 pkgdesc="Flexible QtQuick based desktop shell toolkit (rebuilt by Revival OS)"
 arch=('x86_64')
 url="https://quickshell.org"
 license=('LGPL-3.0-only' 'GPL-3.0-only')
 options=('!debug')
+# Uses private Qt API: only valid for the exact Qt patch release it was built against.
+# A newer Qt is held back by pacman until Revival publishes a rebuild (weekly CI).
+_qt=$(pacman -Q qt6-declarative 2>/dev/null | awk '{print $2}' | cut -d- -f1)
+_qt=${_qt:-6.12.1}
+_qtnext=${_qt%.*}.$(( ${_qt##*.} + 1 ))
 depends=('cpptrace' 'glibc' 'hicolor-icon-theme' 'jemalloc' 'libdrm' 'libgcc' 'libglvnd' 'libpipewire'
-         'libstdc++' 'libxcb' 'mesa' 'pam' 'polkit' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'wayland')
+         'libstdc++' 'libxcb' 'mesa' 'pam' 'polkit' 'qt6-svg' 'wayland'
+         "qt6-base>=$_qt" "qt6-base<$_qtnext" "qt6-declarative>=$_qt" "qt6-declarative<$_qtnext"
+         "qt6-wayland>=$_qt" "qt6-wayland<$_qtnext")
 makedepends=('git' 'cli11' 'cmake' 'ninja' 'pkgconf' 'qt6-shadertools' 'spirv-tools' 'vulkan-headers' 'wayland-protocols')
 source=("quickshell::git+https://github.com/quickshell-mirror/quickshell.git#tag=v$pkgver")
 sha256sums=('SKIP')

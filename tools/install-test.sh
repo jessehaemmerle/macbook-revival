@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# End-to-end installer test in QEMU (run as root in the dev container):
+#  1. a 40 GB virtual disk laid out like a Mac: EFI + "APFS" (macOS stand-in) + FAT partition for Revival
+#  2. boot the ISO, open a terminal with ⌘⌥T, run revival-install unattended (script on a 2nd disk)
+#  3. boot the installed system from disk, screenshot the login screen, log in, screenshot the desktop
+#  4. check that the APFS partition and the ESP's other files are untouched
+# usage: tools/install-test.sh out/revival-os-*.iso shots/install
+set -euo pipefail
+command -v mcopy >/dev/null || pacman -S --noconfirm --needed mtools >/dev/null   # FAT access without mounting
+iso=$1; prefix=${2:-shots/install}
+work=$(mktemp -d /tmp/revival-it.XXXX)
+mkdir -p "$(dirname "$prefix")"
+code=/usr/share/edk2/x64/OVMF_CODE.4m.fd; cp /usr/share/edk2/x64/OVMF_VARS.4m.fd "$work/vars.fd"
+accel=(-accel tcg); scale=3
+[[ -w /dev/kvm ]] && { accel=(-enable-kvm -cpu host); scale=1; }
+
+# --- target disk
+disk=$work/disk.raw
+truncate -s 40G "$disk"
+sfdisk -q "$disk" <<'PARTS'
+label: gpt
+size=300MiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="EFI System Partition"
+size=4GiB,  type=7C3457EF-0000-11AA-AA11-00306543ECAC, name="Macintosh HD"
+type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name="REVIVAL"
+PARTS
+# Containers get no /dev/loopNpM nodes, so map each partition with its own offset loop device.
+part() {   # part DISK N → loop device for partition N
+    losetup -f --show -o "$(offset "$1" "$2")" --sizelimit "$(sfdisk -J "$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["partitiontable"]["partitions"][int(sys.argv[1])-1]["size"]*512)' "$2")" "$1"
+}
+offset() { sfdisk -J "$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["partitiontable"]["partitions"][int(sys.argv[1])-1]["start"]*512)' "$2"; }
+p1=$(part "$disk" 1); p2=$(part "$disk" 2); p3=$(part "$disk" 3)
+mkfs.fat -F32 -n EFI "$p1" >/dev/null
+mkfs.fat -F32 -n REVIVAL "$p3" >/dev/null
+dd if=/dev/urandom of="$p2" bs=1M count=8 status=none        # recognisable macOS stand-in
+apfs_sum=$(head -c 8M "$p2" | sha256sum)
+losetup -d "$p1" "$p2" "$p3"
+esp="$disk@@$(offset "$disk" 1)"
+echo mac > "$work/keep.txt"
+mmd -i "$esp" ::EFI ::EFI/APPLE; mcopy -i "$esp" "$work/keep.txt" ::EFI/APPLE/keep.txt
+
+# --- script disk (FAT) with the unattended install command
+data=$work/data.img
+truncate -s 64M "$data"; mkfs.fat -n TESTDATA "$data" >/dev/null
+cat > "$work/t" <<'SCRIPT'
+#!/bin/bash
+REVIVAL_TARGET=/dev/vda3 REVIVAL_FULLNAME="Test Nutzer" REVIVAL_USER=test REVIVAL_PASSWORD=test \
+REVIVAL_HOSTNAME=revival-vm REVIVAL_TIMEZONE=Europe/Vienna REVIVAL_CONFIRM=INSTALLIEREN \
+  /usr/bin/revival-install > /srv/install.log 2>&1
+echo "EXIT=$?" >> /srv/install.log
+sync; umount /srv; poweroff
+SCRIPT
+mcopy -i "$data" "$work/t" ::t
+
+mon=$work/mon
+qemu() {   # qemu NAME extra-args...
+    local name=$1; shift
+    qemu-system-x86_64 "${accel[@]}" -m 4096 -smp 4 -machine q35 \
+        -drive if=pflash,format=raw,readonly=on,file="$code" -drive if=pflash,format=raw,file="$work/vars.fd" \
+        -drive file="$disk",format=raw,if=virtio -vga std -display none \
+        -device virtio-net,netdev=n -netdev user,id=n -serial file:"$prefix-$name-serial.log" \
+        -monitor unix:"$mon",server,nowait "$@" &
+    QEMU=$!; sleep 2
+}
+mon_cmd() { python3 - "$mon" "$1" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.recv(4096)
+s.sendall((sys.argv[2] + "\n").encode()); time.sleep(0.25); s.close()
+PY
+}
+shot() { mon_cmd "screendump $work/s.ppm"; sleep 2; python3 -c "from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])" "$work/s.ppm" "$prefix-$1.png"; echo "screenshot $prefix-$1.png"; }
+# type text on a German (de-mac) keyboard: y/z swapped, / = shift-7, ; = shift-comma, - = slash key
+type_de() {
+    local s=$1 i c k
+    for (( i = 0; i < ${#s}; i++ )); do
+        c=${s:i:1}
+        case $c in
+            ' ') k="spc" ;; '/') k="shift-7" ;; ';') k="shift-comma" ;; '-') k="slash" ;; '.') k="dot" ;;
+            y) k=z ;; z) k=y ;; [a-x0-9]) k=$c ;; *) echo "cannot type '$c'" >&2; return 1 ;;
+        esac
+        mon_cmd "sendkey $k"
+    done
+    mon_cmd "sendkey ret"
+}
+wait_exit() { local t=$1; for (( i = 0; i < t; i += 10 )); do kill -0 "$QEMU" 2>/dev/null || return 0; sleep 10; done; return 1; }
+
+echo "== 1. live boot"
+qemu live -cdrom "$iso" -boot d -drive file="$data",format=raw,if=virtio
+sleep $(( 150 * scale ))
+shot live-desktop
+mon_cmd "sendkey meta_l-alt-t"          # left ⌘ is mapped to Ctrl → Ctrl+Alt+T opens a terminal
+sleep $(( 20 * scale ))
+type_de "sudo mount /dev/vdb /srv; sudo bash /srv/t"
+sleep $(( 15 * scale )); shot live-installing
+echo "== 2. waiting for the installer (VM powers off when done)"
+wait_exit $(( 1500 * scale )) || { shot install-timeout; kill "$QEMU"; echo "installer timed out" >&2; exit 1; }
+
+mcopy -n -i "$data" ::install.log "$prefix-install.log"
+tail -3 "$prefix-install.log"
+grep -q "EXIT=0" "$prefix-install.log" || { echo "installer failed" >&2; exit 1; }
+
+echo "== 3. boot the installed system"
+qemu installed
+sleep $(( 110 * scale )); shot installed-greeter
+type_de "test"; sleep $(( 60 * scale )); shot installed-desktop
+kill "$QEMU"; wait "$QEMU" 2>/dev/null || true
+
+echo "== 4. macOS stand-in and EFI untouched?"
+p2=$(part "$disk" 2)
+if [[ $(head -c 8M "$p2" | sha256sum) == "$apfs_sum" ]]; then echo "APFS partition unchanged"; else echo "APFS CHANGED" >&2; exit 1; fi
+losetup -d "$p2"
+mdir -/ -b -i "$esp" ::EFI
+if grep -q mac <<<"$(mtype -i "$esp" ::EFI/APPLE/keep.txt)"; then echo "ESP files kept"; else echo "ESP FILES LOST" >&2; exit 1; fi
+rm -rf "$work"

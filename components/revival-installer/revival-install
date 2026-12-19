@@ -24,11 +24,15 @@ CMDLINE="quiet splash loglevel=3 intel_iommu=on iommu=pt pm_async=off"
 ACCENT=#5B8CFF
 
 # ---------------------------------------------------------------- helpers
-interactive() { [[ -t 0 && -z ${REVIVAL_TARGET:-} ]]; }
+INTERACTIVE=0; [[ -t 0 && -z ${REVIVAL_TARGET:-} ]] && INTERACTIVE=1   # decided once, before answers are filled in
+interactive() { [[ $INTERACTIVE == 1 ]]; }
 say() { if interactive; then gum style --foreground "$ACCENT" --bold "$*"; else echo "== $*" >&2; fi; }
 info() { if interactive; then gum style --faint "$*"; else echo "   $*" >&2; fi; }
 die() {
-    if interactive; then gum style --foreground "#FF6B79" --bold "✖ $*"; else echo "FEHLER: $*" >&2; fi
+    if interactive; then
+        gum style --foreground "#FF6B79" --bold "✖ $*"
+        read -rsn1 -p "Taste drücken zum Schließen …" _ || true
+    else echo "FEHLER: $*" >&2; fi
     exit 1
 }
 run() {   # run a command, or log it in dry-run mode
@@ -90,7 +94,7 @@ if [[ -z ${REVIVAL_TARGET:-} ]]; then
     REVIVAL_TARGET=${choice%%$'\t'*}
 fi
 TARGET=$REVIVAL_TARGET
-if ! grep -q "^$TARGET"$'\t' <<<"$allowed"; then
+if ! grep -qxF -- "$TARGET" < <(cut -f1 <<<"$allowed"); then
     why=$(python3 -c 'import json,sys; print(next((c["reason"] for c in json.load(sys.stdin) if c["path"]==sys.argv[1]), "unbekannte Partition"))' "$TARGET" <<<"$cands")
     die "$TARGET ist als Ziel nicht erlaubt: $why"
 fi
@@ -99,6 +103,7 @@ ESP=$(python3 "$LIB/partitions.py" esp "${lsblk_args[@]}" "$TARGET") || die "Kei
 # ---------------------------------------------------------------- 3. user & system
 say "Dein Benutzerkonto"
 ask REVIVAL_FULLNAME "Vollständiger Name" ""
+[[ $REVIVAL_FULLNAME != *[:,=$'\n']* ]] || die "Der Name darf keine Zeichen wie „:“ oder „,“ enthalten."
 ask REVIVAL_USER "Benutzername (klein, ohne Leerzeichen)" "$(tr '[:upper:]' '[:lower:]' <<<"${REVIVAL_FULLNAME%% *}" | tr -cd 'a-z0-9_-')"
 [[ $REVIVAL_USER =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "Ungültiger Benutzername „$REVIVAL_USER“."
 [[ $REVIVAL_USER != root && $REVIVAL_USER != revival-live ]] || die "Dieser Benutzername ist reserviert."
@@ -115,7 +120,8 @@ ask REVIVAL_HOSTNAME "Name des Computers" "macbook-air"
 if [[ -z ${REVIVAL_TIMEZONE:-} ]]; then
     REVIVAL_TIMEZONE=$( (echo Europe/Vienna; timedatectl list-timezones 2>/dev/null) | gum filter --header "Zeitzone" --value "Europe/Vienna") || exit 0
 fi
-[[ -e /usr/share/zoneinfo/$REVIVAL_TIMEZONE || $DRY == 1 ]] || die "Unbekannte Zeitzone."
+[[ $REVIVAL_TIMEZONE =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || die "Unbekannte Zeitzone."
+[[ $DRY == 1 || -f /usr/share/zoneinfo/$REVIVAL_TIMEZONE ]] || die "Unbekannte Zeitzone."
 
 # ---------------------------------------------------------------- 4. confirm
 say "Zusammenfassung"
@@ -131,6 +137,39 @@ fi
 # ---------------------------------------------------------------- 5. install
 step() { say "$1"; }
 
+# Never overwrite another system's fallback loader (e.g. Windows Boot Camp) – checked before anything is written.
+foreign_loader() {   # foreign_loader DIR: true if DIR/EFI/BOOT/BOOTX64.EFI exists and is not GRUB
+    local f
+    f=$(find "$1/EFI" -maxdepth 2 -ipath '*/boot/bootx64.efi' 2>/dev/null | head -1)
+    [[ -n $f ]] && ! grep -qa GRUB "$f"
+}
+esp_dir=${REVIVAL_TEST_ESP_DIR:-}
+if [[ -z $esp_dir && $DRY != 1 ]]; then
+    esp_dir=$(mktemp -d); mount -o ro "$ESP" "$esp_dir"
+    if foreign_loader "$esp_dir"; then umount "$esp_dir"; esp_dir=foreign; else umount "$esp_dir"; esp_dir=""; fi
+fi
+if [[ $esp_dir == foreign ]] || { [[ -n $esp_dir && -d $esp_dir ]] && foreign_loader "$esp_dir"; }; then
+    die "Auf der EFI-Partition liegt bereits ein fremder Startlader (z. B. Windows). Abgebrochen – nichts wurde verändert."
+fi
+
+# From here on something is written. Keep the Mac awake and clean up if anything fails.
+finished=0
+cleanup() {
+    [[ -n ${inhibit_pid:-} ]] && kill "$inhibit_pid" 2>/dev/null
+    if [[ $finished != 1 && $DRY != 1 ]]; then
+        umount -R "$MNT" 2>/dev/null || true
+        echo "Die Installation wurde NICHT abgeschlossen. macOS ist unverändert; du kannst den Installer erneut starten." >&2
+        interactive && read -rsn1 -p "Taste drücken zum Schließen …" _
+    fi
+}
+trap cleanup EXIT
+if [[ $DRY == 1 ]]; then echo "systemd-inhibit --what=sleep:idle:handle-lid-switch --mode=block" >> "$LOG"
+else
+    systemd-inhibit --what=sleep:idle:handle-lid-switch --mode=block --who="Revival-Installer" \
+        --why="Revival OS wird installiert" sleep infinity &
+    inhibit_pid=$!
+fi
+
 step "Partition wird formatiert …"
 run umount -q "$TARGET" || true
 run mkfs.ext4 -F -q -L RevivalOS "$TARGET"
@@ -138,12 +177,6 @@ run mkdir -p "$MNT"
 run mount "$TARGET" "$MNT"
 run mkdir -p "$MNT/boot/efi"
 run mount "$ESP" "$MNT/boot/efi"
-
-# Never overwrite another system's fallback loader (e.g. Windows Boot Camp).
-if [[ $DRY != 1 && -e $MNT/boot/efi/EFI/BOOT/BOOTX64.EFI ]] && ! grep -qa GRUB "$MNT/boot/efi/EFI/BOOT/BOOTX64.EFI"; then
-    run umount "$MNT/boot/efi"; run umount "$MNT"
-    die "Auf der EFI-Partition liegt bereits ein fremder Startlader (z. B. Windows). Abgebrochen, nichts am Startlader verändert."
-fi
 
 step "System wird kopiert (dauert einige Minuten) …"
 run rsync -aAXH --info=progress2 \
@@ -153,7 +186,8 @@ run rsync -aAXH --info=progress2 \
     --exclude='/etc/systemd/system/*.wants/revival-live-setup.service' --exclude=/etc/systemd/system/revival-live-setup.service \
     --exclude=/usr/local/bin/revival-live-setup --exclude='/etc/systemd/system/*.wants/pacman-init.service' \
     --exclude=/etc/systemd/system/pacman-init.service --exclude=/etc/systemd/system/etc-pacman.d-gnupg.mount \
-    --exclude=/etc/pacman.d/gnupg/ \
+    --exclude=/etc/pacman.d/gnupg/ --exclude=/etc/systemd/journald.conf.d/volatile-storage.conf \
+    --exclude=/etc/systemd/logind.conf.d/revival-live.conf \
     "$LIVE_ROOT/" "$MNT/"
 run mkdir -p "$MNT"/{dev,proc,sys,run,tmp,mnt,home}
 run chmod 1777 "$MNT/tmp"
@@ -171,6 +205,8 @@ run cp -a /etc/NetworkManager/system-connections/. "$MNT/etc/NetworkManager/syst
 
 step "System wird eingerichtet …"
 if [[ $DRY == 1 ]]; then echo "genfstab -U $MNT > $MNT/etc/fstab" >> "$LOG"; else genfstab -U "$MNT" > "$MNT/etc/fstab"; fi
+# the shared Apple EFI partition must never stop the boot
+in_target "sed -i '\\|[[:space:]]/boot/efi[[:space:]]| s|\\(vfat[[:space:]]\\+[^[:space:]]\\+\\)|\\1,nofail|' /etc/fstab"
 write_file /etc/hostname "$REVIVAL_HOSTNAME"
 write_file /etc/locale.conf "LANG=de_DE.UTF-8"
 write_file /etc/vconsole.conf "KEYMAP=mac-de-latin1-nodeadkeys"
@@ -188,11 +224,12 @@ write_file /etc/sudoers.d/10-wheel "%wheel ALL=(ALL:ALL) ALL"
 in_target "ln -sf /usr/share/zoneinfo/$REVIVAL_TIMEZONE /etc/localtime && hwclock --systohc || true"
 in_target "sed -i 's/^#\\(de_DE.UTF-8\\)/\\1/; s/^#\\(en_US.UTF-8\\)/\\1/' /etc/locale.gen && locale-gen >/dev/null"
 in_target "userdel -r revival-live 2>/dev/null || true"
+in_target "pacman -Rns --noconfirm revival-installer >/dev/null 2>&1 || true"
 in_target "pacman-key --init >/dev/null 2>&1 && pacman-key --populate archlinux >/dev/null 2>&1"
 in_target "useradd -m -G wheel,video,audio,input -s /bin/bash -c '${REVIVAL_FULLNAME//\'/}' '$REVIVAL_USER'"
 if [[ $DRY == 1 ]]; then echo "chpasswd: $REVIVAL_USER:*** root:!" >> "$LOG"
 else printf '%s:%s\n' "$REVIVAL_USER" "$REVIVAL_PASSWORD" | arch-chroot "$MNT" chpasswd; arch-chroot "$MNT" passwd -l root >/dev/null; fi
-in_target "systemctl enable greetd NetworkManager bluetooth t2fanrd power-profiles-daemon systemd-timesyncd >/dev/null 2>&1; systemctl set-default graphical.target >/dev/null"
+in_target "systemctl enable greetd NetworkManager bluetooth t2fanrd power-profiles-daemon systemd-timesyncd >/dev/null && systemctl set-default graphical.target >/dev/null"
 
 step "Startlader wird eingerichtet …"
 in_target "mkinitcpio -P"
@@ -202,6 +239,7 @@ in_target "grub-mkconfig -o /boot/grub/grub.cfg"
 
 run sync
 run umount -R "$MNT"
+finished=1
 
 if interactive; then
     gum style --border rounded --border-foreground "#3DD68C" --padding "1 3" --margin "1 0" --align center \

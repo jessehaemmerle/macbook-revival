@@ -160,20 +160,35 @@ class FileBrowser(QObject):
         return self._clip is not None and not self.inTrash
 
     # ---------------- navigation
+    def _trash_entries(self, query: str = "") -> list[Entry]:
+        self._trash_items = trash.list_items([Path(v.path) for v in self._volumes])
+        q = query.casefold()
+        entries = []
+        for it in self._trash_items:
+            if q and q not in it.original_path.name.casefold():
+                continue
+            p = it.trashed_path
+            is_dir = p.is_dir() and not p.is_symlink()
+            try:
+                size = 0 if is_dir else p.lstat().st_size
+            except OSError:
+                size = 0
+            entries.append(Entry(it.original_path.name, p, is_dir, size, it.deleted.timestamp(), mime_for(p.name, is_dir), False, False))
+        return entries
+
+    def _selected_trash_items(self) -> list[trash.TrashItem]:
+        """Trash items for the selected rows, matched by path – never by row index."""
+        by_path = {str(it.trashed_path): it for it in self._trash_items}
+        out = []
+        for r in self.model.selection():
+            e = self.model.entry(r)
+            if e and str(e.path) in by_path:
+                out.append(by_path[str(e.path)])
+        return out
+
     def _load(self):
         if self._path == TRASH_URL:
-            self._trash_items = trash.list_items([Path(v.path) for v in self._volumes])
-            entries = []
-            for it in self._trash_items:
-                p = it.trashed_path
-                is_dir = p.is_dir() and not p.is_symlink()
-                try:
-                    st = p.lstat()
-                    size, mtime = (0 if is_dir else st.st_size), it.deleted.timestamp()
-                except OSError:
-                    size, mtime = 0, it.deleted.timestamp()
-                entries.append(Entry(it.original_path.name, p, is_dir, size, mtime, mime_for(p.name, is_dir), False, False))
-            self.model.set_entries(entries)
+            self.model.set_entries(self._trash_entries())
         else:
             try:
                 self.model.set_entries(fsops.list_dir(Path(self._path), self._hidden))
@@ -250,7 +265,11 @@ class FileBrowser(QObject):
             return
         self._search = query
         self.pathChanged.emit()
-        root = Path(self._path if self._path != TRASH_URL else Path.home())
+        if self._path == TRASH_URL:          # search the trash itself, synchronously
+            self.model.set_entries(self._trash_entries(query))
+            self.statusChanged.emit()
+            return
+        root = Path(self._path)
         hidden = self._hidden
 
         def run():
@@ -436,15 +455,13 @@ class FileBrowser(QObject):
 
     @Slot()
     def deletePermanently(self):
-        rows = self.model.selection()
         if self.inTrash:
-            items = [self._trash_items[r] for r in rows if r < len(self._trash_items)]
+            items = self._selected_trash_items()
             self._run("Endgültig löschen …", lambda: [trash.delete_permanently(i) for i in items])
 
     @Slot()
     def restore(self):
-        rows = self.model.selection()
-        items = [self._trash_items[r] for r in rows if r < len(self._trash_items)]
+        items = self._selected_trash_items()
         self._run("Wiederherstellen …", lambda: [trash.restore(i) for i in items])
 
     @Slot()
@@ -455,8 +472,10 @@ class FileBrowser(QObject):
     @Slot(str, str)
     def dropFiles(self, urls: str, dest: str):
         """Drag & drop: copy (or move inside the same volume) dropped URLs into dest."""
-        paths = [Path(QUrl(u).toLocalFile()) for u in urls.split("\n") if u.strip()]
-        paths = [p for p in paths if p.exists()]
+        urls_ = [QUrl(u.strip()) for u in urls.split("\n") if u.strip()]
+        # only real local files: QUrl("https://…").toLocalFile() is "" and Path("") would be the cwd
+        paths = [Path(u.toLocalFile()) for u in urls_ if u.isLocalFile() and u.toLocalFile()]
+        paths = [p for p in paths if p.is_absolute() and os.path.lexists(p)]
         if not paths or dest == TRASH_URL:
             return
         same_dev = all(os.stat(p).st_dev == os.stat(dest).st_dev for p in paths)
@@ -475,8 +494,10 @@ class FileBrowser(QObject):
              "modified": format_date(e.mtime), "kind": kind_text(e),
              "icon": "folder" if e.is_dir else icon_for_mime(e.mime), "isImage": e.mime.startswith("image/"),
              "text": "", "items": ""}
-        if self.inTrash and row < len(self._trash_items):
-            d["origin"] = str(self._trash_items[row].original_path.parent)
+        if self.inTrash:
+            for it in self._trash_items:
+                if it.trashed_path == e.path:
+                    d["origin"] = str(it.original_path.parent)
         if e.is_dir:
             try:
                 n = sum(1 for _ in os.scandir(e.path))

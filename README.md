@@ -71,7 +71,9 @@ Am MacBook Air 2018 brauchst du einen USB-C-Stick oder Adapter.
 ## Bedienung
 
 Die **⌘-Taste funktioniert wie am Mac**: ⌘C/⌘V/⌘X kopieren und einfügen, ⌘S speichern,
-⌘W schließt Tabs/Fenster, ⌘Q beendet – in allen Programmen.
+⌘W schließt Tabs/Fenster, ⌘Q beendet – in allen Programmen. Ausnahme Terminal: dort
+kopiert ⌘⇧C und fügt ⌘⇧V ein (⌘C bricht wie unter Linux üblich den laufenden Befehl ab).
+Zuklappen sperrt den Bildschirm.
 
 | Kürzel | Funktion |
 |---|---|
@@ -99,6 +101,17 @@ Basissystem von Arch Linux und der Mac-Kernel von t2linux. Alles zusammen aktual
 ```sh
 sudo pacman -Syu
 ```
+
+Die Revival-Pakete werden jede Woche automatisch gegen das aktuelle Arch neu gebaut. Kommt ein
+neues Qt, hält pacman das Qt-Update kurz zurück, bis der passende Neubau der Oberfläche bereitsteht –
+so stürzt der Desktop nach einem Update nicht ab.
+
+### Sicherheit der Paketquelle
+
+Die Revival-Paketquelle ist **noch nicht signiert** (`SigLevel = Optional TrustAll`, die
+t2linux-Quelle ebenso). Wer Release-Dateien dieses GitHub-Repos verändern kann, könnte darüber
+Software auf installierte Rechner bringen. Signierte Pakete brauchen einen eigenen
+GPG-Schlüssel als GitHub-Secret – siehe offene Punkte im Pull Request.
 
 ## Bekannte Grenzen
 
@@ -135,8 +148,10 @@ tools/dev.sh tools/build-iso.sh            # ISO → out/
 tools/boot-test.sh out/revival-os-*.iso    # ISO in QEMU starten, Screenshots
 ```
 
-GitHub Actions baut bei jedem Push Pakete und ISO, startet die ISO in QEMU und
-veröffentlicht bei Tags `v*` ein Release.
+GitHub Actions baut für jeden Pull Request, jeden Push auf `main` und wöchentlich Pakete und
+ISO und startet die ISO in QEMU. Die Paketquelle wird als Release „repo“ veröffentlicht, bei
+Tags `v*` zusätzlich ein Release mit der ISO. `tools/install-test.sh` installiert die ISO in
+QEMU auf eine Mac-ähnlich aufgeteilte virtuelle Festplatte und prüft, dass „macOS“ unverändert bleibt.
 
 ## Danksagung
 

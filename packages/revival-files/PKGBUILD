@@ -1,12 +1,14 @@
 # Dateien – the Revival file manager.
 pkgname=revival-files
-pkgver=2026.12
+pkgver=${REVIVAL_PKGVER:-2026.12.0}   # set by tools/build-packages.sh (date + build number)
 pkgrel=1
 pkgdesc="Dateien, the Revival OS file manager"
 arch=('any')
 url="https://github.com/jessehaemmerle/macbook-revival"
 license=('GPL-3.0-or-later')
-depends=('python' 'pyside6' 'revival-ui' 'qt6-imageformats' 'qt6-svg' 'papirus-icon-theme' 'shared-mime-info' 'xdg-utils' 'foot')
+# installs into python3.X/site-packages → pin to the Python minor it was built for
+_py=$(python -c 'import sys; print(sys.version_info.minor)')
+depends=("python>=3.$_py" "python<3.$((_py + 1))" 'pyside6' 'revival-ui' 'qt6-imageformats' 'qt6-svg' 'papirus-icon-theme' 'shared-mime-info' 'xdg-utils' 'foot')
 checkdepends=('python-pytest')
 
 check() {

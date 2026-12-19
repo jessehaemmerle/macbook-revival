@@ -88,3 +88,43 @@ def test_errors_are_reported_not_raised(home):
     assert got and b.path == str(home)
     b.rename(0, "a/b")
     assert len(got) == 2
+
+
+def test_search_in_trash_never_deletes_other_trashed_items(home):
+    """Review finding: searching in the Papierkorb mixed $HOME hits with trash rows."""
+    keep = home / "Dokumente" / "keepme.odt"; keep.write_text("K")
+    (home / "foo.txt").write_text("F")
+    b = FileBrowser(home / "Dokumente")
+    b.select(names(b).index("keepme.odt"), False, False)
+    b.moveToTrash()
+    assert wait(lambda: "keepme.odt" not in names(b))
+    b.navigate(TRASH_URL)
+    b.search("foo")
+    assert wait(lambda: not b.busy)
+    QCoreApplication.processEvents()
+    # searching the trash only finds trashed items, so nothing outside the trash shows up
+    assert names(b) == []
+    b.search("keep")
+    assert wait(lambda: names(b) == ["keepme.odt"])
+    b.select(0, False, False)
+    b.restore()
+    assert wait(lambda: (home / "Dokumente" / "keepme.odt").exists())
+    assert (home / "foo.txt").read_text() == "F"
+
+
+def test_start_path_accepts_file_uri(home):
+    """Review finding: `revival-files %U` gets file:// URIs from xdg-open."""
+    from revival_files.__main__ import start_path
+    assert start_path(["x", "file://" + str(home / "Dokumente")]) == home / "Dokumente"
+    assert start_path(["x", str(home / "Dokumente" / "a.txt")]) == home / "Dokumente"
+    assert start_path(["x", "https://example.org"]) == home
+    assert start_path(["x"]) == home
+
+
+def test_dropping_web_links_copies_nothing(home, tmp_path):
+    """Review finding: QUrl('https://…').toLocalFile() == '' became Path('.') = cwd."""
+    b = FileBrowser(home / "Dokumente")
+    before = sorted(names(b))
+    b.dropFiles("https://example.org/page\n\nfile://" + str(home / "foo-missing"), str(home / "Dokumente"))
+    QCoreApplication.processEvents()
+    assert not b.busy and sorted(names(b)) == before

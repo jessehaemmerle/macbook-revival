@@ -12,7 +12,7 @@ mkdir -p "$REPO"
 as_builder() {
     if [[ $EUID -eq 0 ]]; then
         chown -R builder "$ROOT/packages" "$ROOT/out" "$ROOT/components"
-        sudo -u builder --preserve-env=PKGDEST,SRCDEST,BUILDDIR,https_proxy,http_proxy,HTTPS_PROXY "$@"
+        sudo -u builder --preserve-env=PKGDEST,SRCDEST,BUILDDIR,REVIVAL_PKGVER,REVIVAL_QS_PKGREL,https_proxy,http_proxy,HTTPS_PROXY "$@"
     else
         "$@"
     fi
@@ -22,6 +22,11 @@ as_builder() {
 if [[ $EUID -eq 0 ]]; then
     echo 'Defaults env_keep += "https_proxy http_proxy HTTPS_PROXY"' > /etc/sudoers.d/proxy
 fi
+
+# Versions: every build gets a higher version so `pacman -Syu` delivers it.
+export REVIVAL_PKGVER=${REVIVAL_PKGVER:-$(date -u +%Y.%m.%d).${REVIVAL_BUILD:-0}}
+export REVIVAL_QS_PKGREL=${REVIVAL_QS_PKGREL:-1.$(date -u +%Y%m%d)${REVIVAL_BUILD:-0}}
+echo "Revival packages: $REVIVAL_PKGVER, quickshell pkgrel $REVIVAL_QS_PKGREL"
 
 export PKGDEST=$REPO SRCDEST=$ROOT/out/src BUILDDIR=$ROOT/out/build
 mkdir -p "$SRCDEST" "$BUILDDIR"

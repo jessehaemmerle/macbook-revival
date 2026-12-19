@@ -124,6 +124,8 @@ hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = tru
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
+-- Closing the lid locks the screen (logind then suspends); also works while locked.
+hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(QS .. "lock lock"), { locked = true })
 hl.bind("XF86LaunchA", hl.dsp.exec_cmd(QS .. "launcher toggle"))      -- F3 "Mission Control"
 hl.bind("XF86Search", hl.dsp.exec_cmd(QS .. "launcher toggle"))
 

@@ -55,3 +55,42 @@ def test_refuses_without_confirmation(tmp_path):
 def test_rejects_bad_username(tmp_path):
     r, cmds = run(tmp_path, REVIVAL_TARGET="/dev/nvme0n1p3", REVIVAL_USER="Jesse M")
     assert r.returncode != 0 and cmds == ""
+
+
+def test_foreign_loader_on_esp_aborts_before_anything_is_formatted(tmp_path):
+    esp = tmp_path / "esp"; (esp / "EFI" / "BOOT").mkdir(parents=True)
+    (esp / "EFI" / "BOOT" / "BOOTX64.EFI").write_bytes(b"MZ... Windows Boot Manager ...")
+    r, cmds = run(tmp_path, REVIVAL_TARGET="/dev/nvme0n1p3", REVIVAL_TEST_ESP_DIR=str(esp))
+    assert r.returncode != 0 and "fremder Startlader" in r.stderr
+    assert "mkfs" not in cmds
+
+
+def test_our_own_grub_on_esp_is_fine(tmp_path):
+    esp = tmp_path / "esp"; (esp / "EFI" / "BOOT").mkdir(parents=True)
+    (esp / "EFI" / "BOOT" / "BOOTX64.EFI").write_bytes(b"MZ ... GRUB ... Revival ...")
+    r, cmds = run(tmp_path, REVIVAL_TARGET="/dev/nvme0n1p3", REVIVAL_TEST_ESP_DIR=str(esp))
+    assert r.returncode == 0, r.stderr
+
+
+def test_rejects_full_name_useradd_cannot_store(tmp_path):
+    r, cmds = run(tmp_path, REVIVAL_TARGET="/dev/nvme0n1p3", REVIVAL_FULLNAME="Jesse: Muster")
+    assert r.returncode != 0 and cmds == ""
+
+
+def test_rejects_unknown_timezone_path(tmp_path):
+    r, cmds = run(tmp_path, REVIVAL_TARGET="/dev/nvme0n1p3", REVIVAL_TIMEZONE="../../bin/sh")
+    assert r.returncode != 0 and cmds == ""
+
+
+def test_target_must_match_exactly(tmp_path):
+    r, cmds = run(tmp_path, REVIVAL_TARGET="/dev/nvme0n1p")
+    assert r.returncode != 0 and cmds == ""
+
+
+def test_live_settings_and_installer_do_not_reach_installed_system(tmp_path):
+    r, cmds = run(tmp_path, REVIVAL_TARGET="/dev/nvme0n1p3")
+    rsync = cmds.split("rsync", 1)[1].split("\n", 1)[0]
+    assert "volatile-storage.conf" in rsync and "revival-live.conf" in rsync
+    assert "pacman -Rns --noconfirm revival-installer" in cmds
+    assert "nofail" in cmds                      # ESP must not block boot
+    assert "systemd-inhibit" in cmds             # no suspend while copying

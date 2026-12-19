@@ -35,6 +35,23 @@ class ThemeIconProvider(QQuickImageProvider):
         return pm if not pm.isNull() else QPixmap(s)
 
 
+def start_path(argv: list[str]) -> Path:
+    """Folder to open: a path or a file:// URI (from `revival-files %U`); a file opens its folder."""
+    home = Path.home()
+    if len(argv) < 2:
+        return home
+    arg = argv[1]
+    url = QUrl(arg)
+    if url.scheme():
+        if not url.isLocalFile():
+            return home
+        arg = url.toLocalFile()
+    p = Path(arg).expanduser()
+    if p.is_file():
+        p = p.parent
+    return p if p.is_dir() else home
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
@@ -45,10 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         QIcon.setThemeName("Papirus")
     app.setWindowIcon(QIcon.fromTheme("system-file-manager"))
 
-    start = Path(argv[1]).expanduser() if len(argv) > 1 else Path.home()
-    if start.is_file():
-        start = start.parent
-    browser = FileBrowser(start if start.is_dir() else Path.home())
+    browser = FileBrowser(start_path(argv))
     settings = SharedSettings()
 
     engine = QQmlApplicationEngine()

@@ -1,6 +1,6 @@
 # Revival installer: installs the live system next to macOS.
 pkgname=revival-installer
-pkgver=2026.12
+pkgver=${REVIVAL_PKGVER:-2026.12.0}   # set by tools/build-packages.sh (date + build number)
 pkgrel=1
 pkgdesc="Revival OS installer"
 arch=('any')
