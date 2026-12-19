@@ -1,0 +1,9 @@
+#!/bin/bash
+# Session entry point (greetd, display managers): makes sure the user has the Revival
+# Hyprland config *before* Hyprland starts, then starts Hyprland.
+cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+mkdir -p "$cfg/hypr" "$cfg/revival"
+[ -e "$cfg/hypr/hyprland.lua" ] || cp /usr/share/revival/hypr/user-hyprland.lua "$cfg/hypr/hyprland.lua"
+[ -e "$cfg/revival/settings.json" ] || cp /usr/share/revival/defaults/settings.json "$cfg/revival/settings.json"
+export XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_DESKTOP=Revival XDG_SESSION_TYPE=wayland
+exec start-hyprland

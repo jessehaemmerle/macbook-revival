@@ -150,6 +150,10 @@ run rsync -aAXH --info=progress2 \
     --exclude=/dev/ --exclude=/proc/ --exclude=/sys/ --exclude=/run/ --exclude=/tmp/ --exclude=/mnt/ \
     --exclude=/home/revival-live/ --exclude=/etc/sudoers.d/revival-live --exclude=/etc/polkit-1/rules.d/49-revival-live.rules \
     --exclude=/etc/mkinitcpio.conf.d/archiso.conf --exclude=/etc/systemd/system/getty@tty1.service.d/ \
+    --exclude='/etc/systemd/system/*.wants/revival-live-setup.service' --exclude=/etc/systemd/system/revival-live-setup.service \
+    --exclude=/usr/local/bin/revival-live-setup --exclude='/etc/systemd/system/*.wants/pacman-init.service' \
+    --exclude=/etc/systemd/system/pacman-init.service --exclude=/etc/systemd/system/etc-pacman.d-gnupg.mount \
+    --exclude=/etc/pacman.d/gnupg/ \
     "$LIVE_ROOT/" "$MNT/"
 run mkdir -p "$MNT"/{dev,proc,sys,run,tmp,mnt,home}
 run chmod 1777 "$MNT/tmp"
@@ -184,6 +188,7 @@ write_file /etc/sudoers.d/10-wheel "%wheel ALL=(ALL:ALL) ALL"
 in_target "ln -sf /usr/share/zoneinfo/$REVIVAL_TIMEZONE /etc/localtime && hwclock --systohc || true"
 in_target "sed -i 's/^#\\(de_DE.UTF-8\\)/\\1/; s/^#\\(en_US.UTF-8\\)/\\1/' /etc/locale.gen && locale-gen >/dev/null"
 in_target "userdel -r revival-live 2>/dev/null || true"
+in_target "pacman-key --init >/dev/null 2>&1 && pacman-key --populate archlinux >/dev/null 2>&1"
 in_target "useradd -m -G wheel,video,audio,input -s /bin/bash -c '${REVIVAL_FULLNAME//\'/}' '$REVIVAL_USER'"
 if [[ $DRY == 1 ]]; then echo "chpasswd: $REVIVAL_USER:*** root:!" >> "$LOG"
 else printf '%s:%s\n' "$REVIVAL_USER" "$REVIVAL_PASSWORD" | arch-chroot "$MNT" chpasswd; arch-chroot "$MNT" passwd -l root >/dev/null; fi

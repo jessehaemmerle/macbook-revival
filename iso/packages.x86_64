@@ -1,0 +1,33 @@
+# --- base system
+base
+linux-t2
+linux-firmware
+intel-ucode
+sof-firmware
+mkinitcpio
+mkinitcpio-archiso
+sudo
+nano
+less
+man-db
+which
+# --- Apple T2 support (t2linux)
+arch-mact2-mirrorlist
+apple-bcm-firmware-fetcher
+apple-t2-audio-config
+t2fanrd
+# --- graphics (Intel UHD 617)
+mesa
+vulkan-intel
+intel-media-driver
+# --- disks & boot
+grub
+efibootmgr
+dosfstools
+e2fsprogs
+exfatprogs
+ntfs-3g
+btrfs-progs
+# --- Revival OS
+revival-desktop
+revival-installer

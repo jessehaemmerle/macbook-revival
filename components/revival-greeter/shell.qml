@@ -15,7 +15,7 @@ ShellRoot {
     property int selected: 0
     property string status: ""
     property bool busy: false
-    readonly property string sessionCmd: Quickshell.env("REVIVAL_SESSION") || "start-hyprland"
+    readonly property string sessionCmd: Quickshell.env("REVIVAL_SESSION") || "revival-session"
 
     Binding { target: Theme; property: "dark"; value: true }
 

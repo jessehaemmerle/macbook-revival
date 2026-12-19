@@ -53,7 +53,7 @@ package() {
 [Desktop Entry]
 Name=Revival
 Comment=Revival OS Desktop
-Exec=start-hyprland
+Exec=revival-session
 Type=Application
 DesktopNames=Hyprland
 DESKTOP

@@ -33,6 +33,10 @@ def test_happy_path_formats_only_the_chosen_partition(tmp_path):
     assert "useradd -m -G wheel" in cmds and "'jesse'" in cmds
     assert "geheim" not in cmds          # password never logged
     assert "nvme0n1p2" not in cmds       # macOS never touched
+    # live-only pieces must not reach the installed system
+    for live in ["revival-live-setup.service", "pacman-init.service", "etc-pacman.d-gnupg.mount", "/etc/pacman.d/gnupg/"]:
+        assert live in cmds.split("rsync", 1)[1].split("\n", 1)[0], live
+    assert "pacman-key --init" in cmds
 
 
 def test_refuses_apfs_target_and_writes_nothing(tmp_path):

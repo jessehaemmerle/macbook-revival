@@ -1,0 +1,33 @@
+#!/bin/bash
+# Live session only (never copied by the installer): creates the passwordless live user
+# and logs it straight into the desktop.
+set -eu
+if ! id revival-live >/dev/null 2>&1; then
+    useradd -m -G wheel,video,audio,input -c "Revival Live" -s /bin/bash revival-live
+    passwd -d revival-live >/dev/null
+fi
+echo 'revival-live ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/revival-live
+chmod 440 /etc/sudoers.d/revival-live
+install -Dm644 /usr/share/revival/live/49-revival-live.rules /etc/polkit-1/rules.d/49-revival-live.rules
+cat > /etc/greetd/config.toml <<CONF
+[terminal]
+vt = 1
+
+[initial_session]
+command = "revival-session"
+user = "revival-live"
+
+[default_session]
+command = "start-hyprland -- -c /usr/share/revival/greeter/hyprland.lua"
+user = "greeter"
+CONF
+# Put "Revival installieren" first in the live user's dock
+cfg=/home/revival-live/.config/revival
+mkdir -p "$cfg"
+python3 - "$cfg/settings.json" <<'PY'
+import json, sys
+s = json.load(open("/usr/share/revival/defaults/settings.json"))
+s["pinned"] = ["revival-installer"] + s["pinned"]
+json.dump(s, open(sys.argv[1], "w"), indent=2)
+PY
+chown -R revival-live:revival-live /home/revival-live
