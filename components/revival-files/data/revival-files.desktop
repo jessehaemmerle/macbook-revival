@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Dateien
+GenericName=Dateimanager
+Comment=Dateien und Ordner durchsuchen und verwalten
+Icon=system-file-manager
+Exec=revival-files %U
+Terminal=false
+StartupWMClass=revival-files
+MimeType=inode/directory;
+Categories=System;FileTools;FileManager;Utility;Core;
+Keywords=files;explorer;finder;ordner;datei;dateimanager;
