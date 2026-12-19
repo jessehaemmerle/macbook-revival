@@ -25,6 +25,11 @@ def test_happy_path_formats_only_the_chosen_partition(tmp_path):
     r, cmds = run(tmp_path, REVIVAL_TARGET="/dev/nvme0n1p3")
     assert r.returncode == 0, r.stderr
     assert "mkfs.ext4 -F -q -L RevivalOS /dev/nvme0n1p3" in cmds
+    # the FAT partition from Disk Utility keeps its boot-sector signature under ext4 → wipe first,
+    # otherwise mount sees two filesystems and refuses (found by tools/install-test.sh in QEMU)
+    lines = cmds.splitlines()
+    assert lines.index("wipefs -aq /dev/nvme0n1p3") < lines.index("mkfs.ext4 -F -q -L RevivalOS /dev/nvme0n1p3")
+    assert "mount -t ext4 /dev/nvme0n1p3 /mnt/revival" in lines
     mkfs = [l for l in cmds.splitlines() if l.startswith("mkfs")]
     assert mkfs == ["mkfs.ext4 -F -q -L RevivalOS /dev/nvme0n1p3"]
     assert "mount /dev/nvme0n1p1 /mnt/revival/boot/efi" in cmds
@@ -37,6 +42,8 @@ def test_happy_path_formats_only_the_chosen_partition(tmp_path):
     for live in ["revival-live-setup.service", "pacman-init.service", "etc-pacman.d-gnupg.mount", "/etc/pacman.d/gnupg/"]:
         assert live in cmds.split("rsync", 1)[1].split("\n", 1)[0], live
     assert "pacman-key --init" in cmds
+    # the ISO keeps the kernel under its install_dir ("revival", see iso/profiledef.sh)
+    assert "cp /run/archiso/bootmnt/revival/boot/x86_64/vmlinuz-linux-t2" in cmds
 
 
 def test_refuses_apfs_target_and_writes_nothing(tmp_path):

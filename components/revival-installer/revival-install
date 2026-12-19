@@ -172,9 +172,10 @@ fi
 
 step "Partition wird formatiert …"
 run umount -q "$TARGET" || true
+run wipefs -aq "$TARGET"              # drop the FAT signature from Disk Utility (else mount sees two filesystems)
 run mkfs.ext4 -F -q -L RevivalOS "$TARGET"
 run mkdir -p "$MNT"
-run mount "$TARGET" "$MNT"
+run mount -t ext4 "$TARGET" "$MNT"
 run mkdir -p "$MNT/boot/efi"
 run mount "$ESP" "$MNT/boot/efi"
 
@@ -193,7 +194,7 @@ run mkdir -p "$MNT"/{dev,proc,sys,run,tmp,mnt,home}
 run chmod 1777 "$MNT/tmp"
 # kernel image (archiso keeps it on the boot medium)
 if [[ $DRY == 1 || ! -e $MNT/boot/vmlinuz-linux-t2 ]]; then
-    run cp "$BOOTMNT/arch/boot/x86_64/vmlinuz-linux-t2" "$MNT/boot/vmlinuz-linux-t2"
+    run cp "$BOOTMNT/${REVIVAL_INSTALL_DIR:-revival}/boot/x86_64/vmlinuz-linux-t2" "$MNT/boot/vmlinuz-linux-t2"
 fi
 # Wi-Fi/Bluetooth firmware fetched from macOS in the live session
 if [[ $DRY == 1 || -s /var/lib/apple-bcm-firmware-fetcher/installed-files ]]; then

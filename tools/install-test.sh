@@ -58,16 +58,20 @@ qemu() {   # qemu NAME extra-args...
         -drive if=pflash,format=raw,readonly=on,file="$code" -drive if=pflash,format=raw,file="$work/vars.fd" \
         -drive file="$disk",format=raw,if=virtio -vga std -display none \
         -device virtio-net,netdev=n -netdev user,id=n -serial file:"$prefix-$name-serial.log" \
-        -monitor unix:"$mon",server,nowait "$@" &
+        -monitor unix:"$mon",server,nowait "$@" > "$prefix-$name-qemu.log" 2>&1 &
     QEMU=$!; sleep 2
 }
-mon_cmd() { python3 - "$mon" "$1" <<'PY'
+mon_cmd() {
+    if ! kill -0 "$QEMU" 2>/dev/null; then
+        wait "$QEMU"; echo "QEMU is gone (exit $?) before: $1" >&2; cat "$prefix"-*-qemu.log >&2; exit 1
+    fi
+    python3 - "$mon" "$1" <<'PY'
 import socket, sys, time
 s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.recv(4096)
 s.sendall((sys.argv[2] + "\n").encode()); time.sleep(0.25); s.close()
 PY
 }
-shot() { mon_cmd "screendump $work/s.ppm"; sleep 2; python3 -c "from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])" "$work/s.ppm" "$prefix-$1.png"; echo "screenshot $prefix-$1.png"; }
+shot() { kill -0 "$QEMU" 2>/dev/null || { echo "(no screenshot $1: VM already off)"; return 0; }; mon_cmd "screendump $work/s.ppm"; sleep 2; python3 -c "from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])" "$work/s.ppm" "$prefix-$1.png"; echo "screenshot $prefix-$1.png"; }
 # type text on a German (de-mac) keyboard: y/z swapped, / = shift-7, ; = shift-comma, - = slash key
 type_de() {
     local s=$1 i c k
@@ -94,8 +98,8 @@ sleep $(( 15 * scale )); shot live-installing
 echo "== 2. waiting for the installer (VM powers off when done)"
 wait_exit $(( 1500 * scale )) || { shot install-timeout; kill "$QEMU"; echo "installer timed out" >&2; exit 1; }
 
-mcopy -n -i "$data" ::install.log "$prefix-install.log"
-tail -3 "$prefix-install.log"
+mcopy -n -i "$data" ::install.log "$prefix-install.log" || echo "no install.log on the data disk" > "$prefix-install.log"
+tail -40 "$prefix-install.log"
 grep -q "EXIT=0" "$prefix-install.log" || { echo "installer failed" >&2; exit 1; }
 
 echo "== 3. boot the installed system"
