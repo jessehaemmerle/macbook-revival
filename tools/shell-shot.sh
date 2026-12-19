@@ -8,5 +8,5 @@ pre=""
 for c in "$@"; do pre+="qs -p components/revival-shell ipc call $c; "; done
 export QML_IMPORT_PATH=$PWD/components/revival-ui
 export HOME=${SHOT_HOME:-$(mktemp -d)}
-mkdir -p "$HOME"/{Dokumente,Bilder,Downloads} "$HOME/.local/share"; cp -r tests/fixtures/applications "$HOME/.local/share/"; touch "$HOME/Dokumente/Firmenbericht 2026.odt" "$HOME/Dokumente/Finanzen.ods"
+mkdir -p "$HOME"/{Dokumente,Bilder,Downloads} "$HOME/.local/share"; cp -R tests/fixtures/applications "$HOME/.local/share/"; touch "$HOME/Dokumente/Firmenbericht 2026.odt" "$HOME/Dokumente/Finanzen.ods"
 SHOT_PRE="$pre" exec dbus-run-session -- tools/shot.sh "$out" -- qs -p components/revival-shell

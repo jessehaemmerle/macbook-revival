@@ -2,8 +2,8 @@
 # Screenshot of Dateien with a populated demo home. Usage: tools/files-shot.sh OUT.png [view] [subdir]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out=$1; view=${2:-grid}; sub=${3:-}
-export HOME=$(mktemp -d)
+out=$1; sub=${3:-}   # $2 (view) is read from REVIVAL_FILES_VIEW
+HOME=$(mktemp -d); export HOME
 mkdir -p "$HOME"/{Schreibtisch,Dokumente/Projekte,Downloads,Bilder,Musik,Videos}
 printf '# Einkaufsliste\n- Milch\n- Brot\n- Äpfel\n' > "$HOME/Dokumente/Notizen.md"
 for f in "Firmenbericht 2026.odt" "Budget.ods" "Präsentation.odp" "Lebenslauf.pdf"; do head -c 24000 /dev/urandom > "$HOME/Dokumente/$f"; done

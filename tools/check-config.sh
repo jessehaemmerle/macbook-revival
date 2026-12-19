@@ -7,7 +7,7 @@ for f in components/revival-desktop/hypr/hyprland.lua components/revival-desktop
     cp "$f" /home/t/check.lua; chown t /home/t/check.lua
     out=$(sudo -u t XDG_RUNTIME_DIR=/tmp Hyprland --verify-config -c /home/t/check.lua 2>&1 | sed -n '/Config parsing result/,$p')
     echo "$f: $(echo "$out" | tail -n +3)"
-    echo "$out" | grep -q "config ok" || exit 1
+    grep -q "config ok" <<<"$out" || exit 1
 done
 python - <<'PY'
 import json, xml.dom.minidom as m

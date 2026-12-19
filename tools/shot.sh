@@ -16,7 +16,7 @@ CONF
 sway -c "$run/sway.conf" >"$run/sway.log" 2>&1 &
 sway_pid=$!
 for _ in $(seq 50); do ls "$run"/wayland-* >/dev/null 2>&1 && break; sleep 0.1; done
-WAYLAND_DISPLAY=$(basename "$(ls "$run"/wayland-? | head -1)"); export WAYLAND_DISPLAY
+for s in "$run"/wayland-?; do WAYLAND_DISPLAY=$(basename "$s"); break; done; export WAYLAND_DISPLAY
 "$@" >"$run/client.log" 2>&1 &
 client=$!
 sleep "${SHOT_WAIT:-6}"
