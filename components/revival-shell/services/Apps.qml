@@ -6,8 +6,14 @@ import Quickshell.Wayland
 // Desktop entries + running windows, joined for the dock and the launcher.
 Singleton {
     id: apps
+    // Helper tools that ship .desktop files but are noise for everyday use.
+    readonly property var hidden: ["qv4l2", "qvidcap", "org.codeberg.dnkl.foot-server", "org.codeberg.dnkl.footclient",
+        "foot-server", "footclient", "avahi-discover", "bssh", "bvnc", "lstopo", "org.quickshell", "cmake-gui",
+        "hyprland-share-picker", "xdg-desktop-portal-gnome", "jconsole-java-openjdk", "jshell-java-openjdk",
+        "libreoffice-xsltfilter", "libreoffice-startcenter", "uuctl", "electron", "btop", "htop", "vim", "nvim",
+        "org.gnome.Extensions", "assistant", "designer", "linguist", "qdbusviewer", "pavucontrol-qt"]
     readonly property var all: DesktopEntries.applications.values
-        .filter(e => !e.noDisplay)
+        .filter(e => !e.noDisplay && hidden.indexOf(e.id) < 0)
         .sort((a, b) => a.name.localeCompare(b.name))
 
     function byId(id) {

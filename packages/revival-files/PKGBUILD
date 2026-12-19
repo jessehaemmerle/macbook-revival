@@ -1,0 +1,26 @@
+# Dateien – the Revival file manager.
+pkgname=revival-files
+pkgver=2026.12
+pkgrel=1
+pkgdesc="Dateien, the Revival OS file manager"
+arch=('any')
+url="https://github.com/jessehaemmerle/macbook-revival"
+license=('GPL-3.0-or-later')
+depends=('python' 'pyside6' 'revival-ui' 'qt6-imageformats' 'qt6-svg' 'papirus-icon-theme' 'shared-mime-info' 'xdg-utils' 'foot')
+checkdepends=('python-pytest')
+
+check() {
+  cd "$startdir/../../components/revival-files"
+  QT_QPA_PLATFORM=offscreen python -m pytest -q -p no:cacheprovider
+}
+
+package() {
+  local src="$startdir/../../components/revival-files"
+  local site; site=$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+  install -d "$pkgdir$site/revival_files" "$pkgdir/usr/share/revival/files/qml"
+  install -m644 "$src"/revival_files/*.py "$pkgdir$site/revival_files/"
+  install -m644 "$src"/qml/*.qml "$pkgdir/usr/share/revival/files/qml/"
+  install -Dm755 "$src/data/revival-files" "$pkgdir/usr/bin/revival-files"
+  install -Dm644 "$src/data/revival-files.desktop" "$pkgdir/usr/share/applications/revival-files.desktop"
+  python -m compileall -q -d "$site" "$pkgdir$site/revival_files"
+}

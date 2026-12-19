@@ -51,6 +51,10 @@ class FileBrowser(QObject):
         self._vol_timer = QTimer(self, interval=3000, timeout=self._refresh_volumes)
         self._vol_timer.start()
         self._refresh_volumes()
+        self._owns_clipboard = False
+        app = QGuiApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self._release_clipboard)
         self.navigate(str(start))
 
     # ---------------- properties
@@ -348,7 +352,15 @@ class FileBrowser(QObject):
         verb = "cut" if mode == "cut" else "copy"
         md.setData("x-special/gnome-copied-files", ("\n".join([verb] + [QUrl.fromLocalFile(str(p)).toString() for p in paths])).encode())
         QGuiApplication.clipboard().setMimeData(md)
+        self._owns_clipboard = True
         self.clipboardChanged.emit()
+
+    def _release_clipboard(self):
+        # PySide6 crashes at exit when the clipboard still holds our QMimeData; on Wayland the
+        # selection ends with the app anyway, so releasing it costs nothing.
+        if self._owns_clipboard:
+            QGuiApplication.clipboard().clear()
+            self._owns_clipboard = False
 
     @Slot()
     def copy(self):

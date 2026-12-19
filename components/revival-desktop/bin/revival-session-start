@@ -11,6 +11,7 @@ mkdir -p "$cfg/revival" "$cfg/hypr"
 [ -e "$cfg/hypr/hyprland.lua" ] || cp /usr/share/revival/hypr/user-hyprland.lua "$cfg/hypr/hyprland.lua"
 
 gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1 &
+udiskie --no-tray --notify --automount >/dev/null 2>&1 &   # USB sticks appear in Dateien
 
 # Live session: try to import the Wi-Fi firmware from macOS once.
 if [ "$(id -un)" = "revival-live" ] && [ ! -e /run/revival-firmware-tried ]; then

@@ -1,0 +1,22 @@
+# Revival desktop shell (menu bar, dock, launcher, control center, …) and login screen.
+pkgname=revival-shell
+pkgver=2026.12
+pkgrel=1
+pkgdesc="Revival OS desktop shell and greeter (Quickshell)"
+arch=('any')
+url="https://github.com/jessehaemmerle/macbook-revival"
+license=('GPL-3.0-or-later')
+depends=('quickshell>=0.3.2-1.1' 'revival-ui' 'qt6-5compat' 'qt6-svg' 'qt6-imageformats' 'papirus-icon-theme'
+         'brightnessctl' 'findutils' 'glib2' 'xdg-utils')
+
+package() {
+  local src="$startdir/../../components"
+  install -d "$pkgdir/usr/share/revival"
+  cp -R "$src/revival-shell" "$pkgdir/usr/share/revival/shell"
+  rm -rf "$pkgdir/usr/share/revival/shell/tests" "$pkgdir/usr/share/revival/shell/data"
+  cp -R "$src/revival-greeter" "$pkgdir/usr/share/revival/greeter"
+  install -d "$pkgdir/etc/xdg/quickshell"
+  ln -s /usr/share/revival/shell "$pkgdir/etc/xdg/quickshell/revival"
+  install -Dm644 "$src/revival-shell/data/revival-settings.desktop" "$pkgdir/usr/share/applications/revival-settings.desktop"
+  find "$pkgdir/usr/share/revival" -type f -exec chmod 644 {} +
+}

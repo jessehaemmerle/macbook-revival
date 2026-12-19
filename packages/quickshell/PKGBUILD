@@ -1,0 +1,30 @@
+# Quickshell rebuilt against the current Qt. Quickshell uses private Qt API and must be
+# rebuilt for every Qt release (see BUILD.md upstream); Revival ships this build in its
+# own repository so the desktop never runs against a mismatched Qt.
+pkgname=quickshell
+pkgver=0.3.2
+pkgrel=1.1
+pkgdesc="Flexible QtQuick based desktop shell toolkit (rebuilt by Revival OS)"
+arch=('x86_64')
+url="https://quickshell.org"
+license=('LGPL-3.0-only' 'GPL-3.0-only')
+options=('!debug')
+depends=('cpptrace' 'glibc' 'hicolor-icon-theme' 'jemalloc' 'libdrm' 'libgcc' 'libglvnd' 'libpipewire'
+         'libstdc++' 'libxcb' 'mesa' 'pam' 'polkit' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'wayland')
+makedepends=('git' 'cli11' 'cmake' 'ninja' 'pkgconf' 'qt6-shadertools' 'spirv-tools' 'vulkan-headers' 'wayland-protocols')
+source=("quickshell::git+https://github.com/quickshell-mirror/quickshell.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S quickshell -B build -GNinja \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DDISTRIBUTOR="Revival OS (rebuilt Arch package)" \
+    -DDISTRIBUTOR_DEBUGINFO_AVAILABLE=NO \
+    -DINSTALL_QML_PREFIX=lib/qt6/qml
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

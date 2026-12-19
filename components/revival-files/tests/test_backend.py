@@ -5,13 +5,9 @@ from pathlib import Path
 
 import pytest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QCoreApplication  # noqa: E402
-from PySide6.QtGui import QGuiApplication  # noqa: E402
+from PySide6.QtCore import QCoreApplication
 
-from revival_files.backend import TRASH_URL, FileBrowser  # noqa: E402
-
-app = QGuiApplication.instance() or QGuiApplication([])
+from revival_files.backend import TRASH_URL, FileBrowser
 
 
 def wait(cond, timeout=5.0):
