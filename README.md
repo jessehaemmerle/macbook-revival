@@ -10,6 +10,8 @@ oder dunkel. Dazu Firefox und LibreOffice, fertig eingerichtet.
 | Desktop & Kontrollzentrum | Suche (⌘ Leertaste) | Dateien |
 |---|---|---|
 | ![](docs/screenshots/desktop.png) | ![](docs/screenshots/search.png) | ![](docs/screenshots/files.png) |
+| **Anmeldung** | **Live-System vom USB-Stick** | **Einstellungen** |
+| ![](docs/screenshots/login.png) | ![](docs/screenshots/live.png) | ![](docs/screenshots/settings.png) |
 
 ## Was drin ist
 
@@ -121,8 +123,9 @@ GPG-Schlüssel als GitHub-Secret – siehe offene Punkte im Pull Request.
 - Das interne **Mikrofon** ist leise (Hardware-Eigenschaft ohne Apples Signalverarbeitung).
 - Der **Installer** braucht eine vorher in macOS angelegte Partition; Dual-Boot mit
   Windows (Boot Camp) wird nicht unterstützt.
-- Getestet wurde automatisch in einer virtuellen Maschine; der Test auf echter
-  Hardware steht noch aus – Rückmeldungen willkommen.
+- Getestet wurde automatisch in einer virtuellen Maschine (Live-Start, komplette
+  Installation neben einem macOS-Platzhalter, Neustart, Anmeldung); der Test auf echter
+  Hardware – T2-Treiber, WLAN-Firmware aus macOS, Trackpad, Helligkeit – steht noch aus.
 
 ## Für Entwickler
 

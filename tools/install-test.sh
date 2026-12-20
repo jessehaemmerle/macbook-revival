@@ -57,7 +57,8 @@ qemu() {   # qemu NAME extra-args...
     qemu-system-x86_64 "${accel[@]}" -m 4096 -smp 4 -machine q35 \
         -drive if=pflash,format=raw,readonly=on,file="$code" -drive if=pflash,format=raw,file="$work/vars.fd" \
         -drive file="$disk",format=raw,if=virtio -vga std -display none \
-        -device virtio-net,netdev=n -netdev user,id=n -serial file:"$prefix-$name-serial.log" \
+        -device virtio-net,netdev=n -netdev user,id=n \
+        -chardev "socket,id=s0,path=$work/serial-$name,server=on,wait=off,logfile=$prefix-$name-serial.log" -serial chardev:s0 \
         -monitor unix:"$mon",server,nowait "$@" > "$prefix-$name-qemu.log" 2>&1 &
     QEMU=$!; sleep 2
 }
@@ -85,16 +86,56 @@ type_de() {
     done
     mon_cmd "sendkey ret"
 }
+# type text into GRUB (GRUB reads the keyboard itself with a US layout and no key repeat issues)
+type_us() {
+    local s=$1 i c k
+    for (( i = 0; i < ${#s}; i++ )); do
+        c=${s:i:1}
+        case $c in
+            ' ') k="spc" ;; '/') k="slash" ;; '=') k="equal" ;; '"') k="shift-apostrophe" ;; "'") k="apostrophe" ;;
+            '.') k="dot" ;; '-') k="minus" ;; '_') k="shift-minus" ;; ';') k="semicolon" ;; [a-z0-9]) k=$c ;;
+            *) echo "cannot type '$c'" >&2; return 1 ;;
+        esac
+        mon_cmd "sendkey $k"
+    done
+}
 wait_exit() { local t=$1; for (( i = 0; i < t; i += 10 )); do kill -0 "$QEMU" 2>/dev/null || return 0; sleep 10; done; return 1; }
 
-echo "== 1. live boot"
+# serial console: send a line, or wait until the console output contains a text
+serial() {   # serial NAME "text to send"  |  serial NAME --wait "expected" TIMEOUT
+    python3 - "$work/serial-$1" "${@:2}" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.settimeout(1)
+if sys.argv[2] == "--wait":
+    want, end, buf = sys.argv[3].encode(), time.time() + float(sys.argv[4]), b""
+    s.sendall(b"\r")
+    while time.time() < end:
+        try:
+            buf += s.recv(65536)
+        except socket.timeout:
+            s.sendall(b"\r")
+        if want in buf:
+            sys.exit(0)
+    sys.exit(1)
+s.sendall(sys.argv[2].encode() + b"\r"); time.sleep(1)
+PY
+}
+
+echo "== 1. live boot with a serial console; the installer is started over it"
 qemu live -cdrom "$iso" -boot d -drive file="$data",format=raw,if=virtio
-sleep $(( 150 * scale ))
+for (( i = 0; i < 600; i++ )); do grep -q "GNU GRUB" "$prefix-live-serial.log" 2>/dev/null && break; sleep 1; done
+mon_cmd "sendkey e"                      # stop the countdown and edit "Revival OS starten"
+sleep 2; for _ in 1 2 3; do mon_cmd "sendkey down"; done; mon_cmd "sendkey end"   # setparams, (empty), set gfxpayload, → linux
+type_us " console=tty0 console=ttys0"   # ttyS0 (uppercase S via shift below)
+mon_cmd "sendkey left"; mon_cmd "sendkey backspace"; mon_cmd "sendkey shift-s"; mon_cmd "sendkey end"
+sleep 1; shot live-grub
+mon_cmd "sendkey ctrl-x"
+serial live --wait "login:" $(( 300 * scale )) || { shot live-no-login; echo "no serial login prompt" >&2; exit 1; }
+serial live "revival-live"
+serial live --wait "$ " 60 || true
 shot live-desktop
-mon_cmd "sendkey meta_l-alt-t"          # left ⌘ is mapped to Ctrl → Ctrl+Alt+T opens a terminal
-sleep $(( 20 * scale ))
-type_de "sudo mount /dev/vdb /srv; sudo bash /srv/t"
-sleep $(( 15 * scale )); shot live-installing
+serial live "sudo mount /dev/vdb /srv && sudo bash /srv/t"
+sleep 30; shot live-installing
 echo "== 2. waiting for the installer (VM powers off when done)"
 wait_exit $(( 1500 * scale )) || { shot install-timeout; kill "$QEMU"; echo "installer timed out" >&2; exit 1; }
 
