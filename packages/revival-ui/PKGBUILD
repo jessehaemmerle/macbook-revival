@@ -1,0 +1,14 @@
+# Revival design system: QML module "Revival" (theme, icons, controls).
+pkgname=revival-ui
+pkgver=${REVIVAL_PKGVER:-2026.12.0}   # set by tools/build-packages.sh (date + build number)
+pkgrel=1
+pkgdesc="Revival OS design system (QML module)"
+arch=('any')
+url="https://github.com/jessehaemmerle/macbook-revival"
+license=('GPL-3.0-or-later')
+depends=('qt6-declarative' 'inter-font' 'ttf-nerd-fonts-symbols' 'ttf-jetbrains-mono-nerd')
+
+package() {
+  install -d "$pkgdir/usr/lib/qt6/qml/Revival"
+  install -m644 "$startdir"/../../components/revival-ui/Revival/* "$pkgdir/usr/lib/qt6/qml/Revival/"
+}

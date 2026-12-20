@@ -1,0 +1,29 @@
+#!/bin/bash
+# Started by Hyprland (hyprland.start). Prepares the user session and keeps the shell alive.
+set -u
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE 2>/dev/null
+systemctl --user start xdg-desktop-portal-hyprland.service xdg-desktop-portal-gtk.service 2>/dev/null &
+LANG=${LANG:-de_DE.UTF-8} xdg-user-dirs-update 2>/dev/null
+
+cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+mkdir -p "$cfg/revival" "$cfg/hypr"
+[ -e "$cfg/revival/settings.json" ] || cp /usr/share/revival/defaults/settings.json "$cfg/revival/settings.json"
+[ -e "$cfg/hypr/hyprland.lua" ] || cp /usr/share/revival/hypr/user-hyprland.lua "$cfg/hypr/hyprland.lua"
+
+gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1 &
+udiskie --no-tray --notify --automount >/dev/null 2>&1 &   # USB sticks appear in Dateien
+
+# Live session: try to import the Wi-Fi firmware from macOS once.
+if [ "$(id -un)" = "revival-live" ] && [ ! -e /run/revival-firmware-tried ]; then
+    sudo -n /usr/bin/revival-fetch-firmware --quiet >/dev/null 2>&1 &
+fi
+
+# The shell; restart it if it ever crashes (max. 5 quick restarts).
+fails=0
+while [ $fails -lt 5 ]; do
+    start=$(date +%s)
+    qs -c revival
+    [ $(( $(date +%s) - start )) -lt 10 ] && fails=$((fails + 1)) || fails=0
+    sleep 1
+done
+notify-send -u critical "Revival" "Die Oberfläche ist mehrfach abgestürzt. Abmelden und neu anmelden hilft meistens."

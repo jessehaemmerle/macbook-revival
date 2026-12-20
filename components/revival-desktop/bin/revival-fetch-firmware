@@ -1,0 +1,16 @@
+#!/bin/bash
+# Import the Wi-Fi/Bluetooth firmware from macOS (needs root). Wraps apple-bcm-firmware-fetcher.
+set -uo pipefail
+quiet=0; [ "${1:-}" = "--quiet" ] && quiet=1
+touch /run/revival-firmware-tried 2>/dev/null
+if ls /lib/firmware/brcm/brcmfmac*apple* >/dev/null 2>&1 || ls /lib/firmware/brcm/brcmfmac4364* >/dev/null 2>&1; then
+    [ $quiet = 1 ] || echo "Firmware ist bereits installiert."
+    exit 0
+fi
+if apple-bcm-firmware-fetcher; then
+    msg="WLAN-Firmware aus macOS übernommen. WLAN ist jetzt verfügbar."; code=0
+else
+    msg="Die WLAN-Firmware konnte nicht aus macOS gelesen werden. Ist macOS noch installiert?"; code=1
+fi
+echo "$msg"
+exit $code

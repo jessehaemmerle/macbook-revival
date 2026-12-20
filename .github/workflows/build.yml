@@ -1,0 +1,123 @@
+name: Build Revival OS
+
+on:
+  push:
+    branches: [main]          # feature branches are built through their pull request
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"      # weekly: rebuild against current Arch (Qt/Python updates) and publish the repo
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dev container
+        run: docker build -t revival-dev -f tools/devenv/Dockerfile tools/devenv
+      - name: Unit tests, config checks and screenshots
+        run: |
+          docker run --rm --privileged -v "$PWD:/src" -w /src revival-dev bash -c '
+            set -e
+            chown -R builder /src
+            node --test components/revival-shell/tests/
+            (cd components/revival-files && sudo -u builder python -m pytest -q -p no:cacheprovider)
+            (cd components/revival-installer && python -m pytest -q -p no:cacheprovider)
+            shellcheck components/revival-installer/revival-install
+            tools/check-config.sh
+            mkdir -p shots
+            SHOT_STRICT=0 tools/shell-shot.sh shots/desktop.png "controlcenter toggle"
+            tools/shell-shot.sh shots/launcher.png "launcher search fire"
+            tools/files-shot.sh shots/files.png grid Dokumente
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/*.png
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Build dev container
+        run: docker build -t revival-dev -f tools/devenv/Dockerfile tools/devenv
+      - name: Build packages and ISO
+        run: |
+          docker run --rm --privileged -e REVIVAL_BUILD=${{ github.run_number }} -v "$PWD:/src" -w /src revival-dev \
+            bash -c 'tools/build-packages.sh && tools/build-iso.sh'
+      - name: Split ISO for release assets (GitHub limit 2 GiB per file)
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" out      # the build container wrote it as root
+          cd out
+          iso=$(ls revival-os-*.iso)
+          sha256sum "$iso" > "$iso.sha256"
+          split -b 1900M -d -a 1 "$iso" "$iso.part"
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: revival-os-iso
+          path: |
+            out/revival-os-*.iso.part*
+            out/revival-os-*.iso.sha256
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: revival-repo
+          path: out/repo/*
+      - name: Boot test in QEMU (screenshot of the live desktop)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf python3-pil >/dev/null
+          sudo chmod 666 /dev/kvm || true
+          tools/boot-test.sh out/revival-os-*.iso shots/boot
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-test
+          path: shots/boot*
+
+  repo:
+    # pacman repository for updates: main pushes, tags and the weekly rebuild
+    if: github.event_name == 'schedule' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: revival-repo, path: repo }
+      - name: Publish to release "repo"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: repo
+          name: Paketquelle (Updates)
+          make_latest: false
+          files: repo/*
+          body: Paketquelle für `pacman -Syu`. Wird wöchentlich neu gebaut – nicht manuell herunterladen.
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: revival-os-iso, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: revival-repo, path: dist }
+      - name: Publish release (ISO parts + pacman repository for updates)
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body: |
+            ## Revival OS ${{ github.ref_name }}
+            ISO zusammensetzen: `cat revival-os-*.iso.part* > revival-os.iso` und mit `sha256sum -c` prüfen.
+            Anleitung: siehe README.

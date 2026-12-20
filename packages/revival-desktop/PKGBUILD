@@ -1,0 +1,60 @@
+# Revival desktop session: configuration, wallpapers, helpers and every app the desktop ships with.
+pkgname=revival-desktop
+pkgver=${REVIVAL_PKGVER:-2026.12.0}   # set by tools/build-packages.sh (date + build number)
+pkgrel=1
+pkgdesc="Revival OS desktop: Hyprland session, apps and defaults"
+arch=('any')
+url="https://github.com/jessehaemmerle/macbook-revival"
+license=('GPL-3.0-or-later')
+install=revival-desktop.install
+makedepends=('python-pillow')
+depends=(
+  # session
+  'revival-shell' 'revival-files' 'hyprland' 'xdg-desktop-portal-hyprland' 'xdg-desktop-portal-gtk'
+  'greetd' 'polkit' 'gnome-keyring' 'xdg-user-dirs' 'udiskie' 'gvfs'
+  # hardware
+  'pipewire' 'pipewire-pulse' 'pipewire-alsa' 'wireplumber' 'networkmanager' 'bluez' 'bluez-utils'
+  'upower' 'power-profiles-daemon' 'brightnessctl' 'playerctl'
+  # tools used by the shell
+  'grim' 'slurp' 'wl-clipboard' 'libnotify' 'foot'
+  # apps
+  'firefox' 'firefox-i18n-de' 'libreoffice-fresh' 'libreoffice-fresh-de' 'hunspell-de'
+  'loupe' 'papers' 'showtime' 'gnome-text-editor' 'gnome-calculator'
+  # look
+  'inter-font' 'ttf-jetbrains-mono' 'ttf-jetbrains-mono-nerd' 'ttf-nerd-fonts-symbols' 'noto-fonts'
+  'noto-fonts-emoji' 'papirus-icon-theme' 'adwaita-cursors'
+)
+
+build() {
+  python "$startdir/../../tools/wallpaper.py" "$srcdir/wallpapers"
+}
+
+package() {
+  local src="$startdir/../../components/revival-desktop"
+  install -d "$pkgdir/usr/share/revival"
+  install -Dm644 "$src/version" "$pkgdir/usr/share/revival/version"
+  install -Dm644 -t "$pkgdir/usr/share/revival/wallpapers" "$srcdir"/wallpapers/*.png
+  install -Dm644 -t "$pkgdir/usr/share/revival/hypr" "$src"/hypr/*.lua
+  install -Dm644 "$src/greetd/greeter-hyprland.lua" "$pkgdir/usr/share/revival/greeter/hyprland.lua"
+  install -Dm644 "$src/defaults/settings.json" "$pkgdir/usr/share/revival/defaults/settings.json"
+  install -Dm644 "$src/greetd/config.toml" "$pkgdir/usr/share/revival/greetd/config.toml"
+  install -Dm755 -t "$pkgdir/usr/bin" "$src"/bin/*
+  install -Dm644 "$src/pam/revival-lock" "$pkgdir/etc/pam.d/revival-lock"
+  install -Dm644 "$src/firefox/policies.json" "$pkgdir/usr/lib/firefox/distribution/policies.json"
+  install -Dm644 "$src/libreoffice/revival.xcd" "$pkgdir/usr/lib/libreoffice/share/registry/revival.xcd"
+  install -Dm644 "$src/fontconfig/50-revival.conf" "$pkgdir/usr/share/fontconfig/conf.avail/50-revival.conf"
+  install -d "$pkgdir/etc/fonts/conf.d"
+  ln -s /usr/share/fontconfig/conf.avail/50-revival.conf "$pkgdir/etc/fonts/conf.d/50-revival.conf"
+  install -Dm644 "$src/glib/90_revival.gschema.override" "$pkgdir/usr/share/glib-2.0/schemas/90_revival.gschema.override"
+  install -Dm644 "$src/polkit/49-revival-live.rules" "$pkgdir/usr/share/revival/live/49-revival-live.rules"
+  cp -R "$src/skel" "$pkgdir/usr/share/revival/skel"
+  # Hyprland session entry (for display managers other than the Revival greeter)
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/wayland-sessions/revival.desktop" <<DESKTOP
+[Desktop Entry]
+Name=Revival
+Comment=Revival OS Desktop
+Exec=revival-session
+Type=Application
+DesktopNames=Hyprland
+DESKTOP
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Launcher for Dateien (installed to /usr/bin/revival-files)
+export QT_QUICK_CONTROLS_STYLE=Basic
+exec python3 -m revival_files "$@"

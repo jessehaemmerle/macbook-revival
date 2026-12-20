@@ -1,0 +1,8 @@
+{
+    "darkMode": true,
+    "doNotDisturb": false,
+    "wallpaper": "/usr/share/revival/wallpapers/aurora-dark.png",
+    "pinned": ["revival-files", "firefox", "libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "org.gnome.Loupe", "revival-settings"],
+    "clock24h": true,
+    "showSeconds": false
+}

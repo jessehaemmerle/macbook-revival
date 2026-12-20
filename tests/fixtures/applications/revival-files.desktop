@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Dateien
+GenericName=Dateimanager
+Icon=system-file-manager
+Exec=true

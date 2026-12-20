@@ -1,0 +1,22 @@
+# Revival installer: installs the live system next to macOS.
+pkgname=revival-installer
+pkgver=${REVIVAL_PKGVER:-2026.12.0}   # set by tools/build-packages.sh (date + build number)
+pkgrel=1
+pkgdesc="Revival OS installer"
+arch=('any')
+url="https://github.com/jessehaemmerle/macbook-revival"
+license=('GPL-3.0-or-later')
+depends=('bash' 'python' 'gum' 'rsync' 'arch-install-scripts' 'grub' 'efibootmgr' 'e2fsprogs' 'dosfstools' 'util-linux' 'foot' 'sudo')
+checkdepends=('python-pytest')
+
+check() {
+  cd "$startdir/../../components/revival-installer"
+  python -m pytest -q -p no:cacheprovider
+}
+
+package() {
+  local src="$startdir/../../components/revival-installer"
+  install -Dm755 "$src/revival-install" "$pkgdir/usr/bin/revival-install"
+  install -Dm755 "$src/lib/partitions.py" "$pkgdir/usr/lib/revival-installer/partitions.py"
+  install -Dm644 "$src/revival-installer.desktop" "$pkgdir/usr/share/applications/revival-installer.desktop"
+}

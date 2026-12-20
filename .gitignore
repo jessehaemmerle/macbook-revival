@@ -1,0 +1,6 @@
+out/
+work/
+*.pyc
+__pycache__/
+.superpowers/
+shots/

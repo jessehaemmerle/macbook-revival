@@ -1,0 +1,10 @@
+post_install() {
+  # greetd shows the Revival login screen
+  install -Dm644 /usr/share/revival/greetd/config.toml /etc/greetd/config.toml
+  # new users start with Revival defaults (mimeapps, foot, user dirs)
+  cp -Rn /usr/share/revival/skel/. /etc/skel/ 2>/dev/null || true
+  echo ">> Revival: enable the login screen with 'systemctl enable greetd'"
+}
+post_upgrade() {
+  cp -Rn /usr/share/revival/skel/. /etc/skel/ 2>/dev/null || true
+}
